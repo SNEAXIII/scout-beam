@@ -72,17 +72,24 @@ pub struct Config {
     pub email_pepper: Option<EmailPepper>,
 }
 
-const DISCORD_ENDPOINTS: [&str; 3] = [
-    "https://discord.com/oauth2/authorize",
-    "https://discord.com/api/oauth2/token",
-    "https://discord.com/api/users/@me",
-];
+#[derive(Debug, Clone)]
+struct OAuthEndpoints {
+    authorize: &'static str,
+    token: &'static str,
+    profile: &'static str,
+}
 
-const GOOGLE_ENDPOINTS: [&str; 3] = [
-    "https://accounts.google.com/o/oauth2/v2/auth",
-    "https://oauth2.googleapis.com/token",
-    "https://openidconnect.googleapis.com/v1/userinfo",
-];
+const DISCORD_ENDPOINTS: OAuthEndpoints = OAuthEndpoints {
+    authorize: "https://discord.com/oauth2/authorize",
+    token: "https://discord.com/api/oauth2/token",
+    profile: "https://discord.com/api/users/@me",
+};
+
+const GOOGLE_ENDPOINTS: OAuthEndpoints = OAuthEndpoints {
+    authorize: "https://accounts.google.com/o/oauth2/v2/auth",
+    token: "https://oauth2.googleapis.com/token",
+    profile: "https://openidconnect.googleapis.com/v1/userinfo",
+};
 
 impl Config {
     /// Read the configuration from the process environment.
@@ -94,8 +101,8 @@ impl Config {
     fn from_source(lookup: impl Fn(&str) -> Option<String>) -> Result<Self> {
         let get = |key: &str| lookup(key).filter(|value| !value.is_empty());
 
-        let discord = oauth_provider(&get, "DISCORD", DISCORD_ENDPOINTS)?;
-        let google = oauth_provider(&get, "GOOGLE", GOOGLE_ENDPOINTS)?;
+        let discord = oauth_provider(&get, "DISCORD", &DISCORD_ENDPOINTS)?;
+        let google = oauth_provider(&get, "GOOGLE", &GOOGLE_ENDPOINTS)?;
         let email_pepper = email_pepper(&get)?;
         anyhow::ensure!(
             email_pepper.is_some() || (discord.is_none() && google.is_none()),
@@ -154,7 +161,7 @@ impl Config {
 fn oauth_provider(
     get: &impl Fn(&str) -> Option<String>,
     prefix: &str,
-    [authorize_url, token_url, profile_url]: [&str; 3],
+    endpoints: &OAuthEndpoints,
 ) -> Result<Option<OAuthProvider>> {
     let id_key = format!("{prefix}_CLIENT_ID");
     let secret_key = format!("{prefix}_CLIENT_SECRET");
@@ -164,9 +171,9 @@ fn oauth_provider(
         (Some(client_id), Some(client_secret)) => Ok(Some(OAuthProvider {
             client_id,
             client_secret: Secret::new(client_secret),
-            authorize_url: authorize_url.to_owned(),
-            token_url: token_url.to_owned(),
-            profile_url: profile_url.to_owned(),
+            authorize_url: endpoints.authorize.to_owned(),
+            token_url: endpoints.token.to_owned(),
+            profile_url: endpoints.profile.to_owned(),
         })),
         _ => anyhow::bail!("{id_key} and {secret_key} go together: set both or neither"),
     }
