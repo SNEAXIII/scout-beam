@@ -8,7 +8,6 @@ use http::header::{AUTHORIZATION, CONTENT_TYPE};
 use http::{HeaderValue, Method};
 use std::time::Duration;
 use tower_http::cors::CorsLayer;
-use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
@@ -22,8 +21,6 @@ use utoipa_swagger_ui::SwaggerUi;
 use crate::controllers;
 use crate::shared::openapi::SecurityAddon;
 use crate::state::AppState;
-
-const REQUEST_ID_HEADER: &str = "x-request-id";
 
 /// What no route carries: title, tag descriptions, the bearer scheme. Routes add themselves.
 #[derive(OpenApi)]
@@ -55,7 +52,7 @@ pub fn build_app(state: AppState) -> Result<Router> {
         .split_for_parts();
     let router = router.with_state(state).merge(docs_router(openapi));
 
-    // Outermost first: an id is attached, the request is traced, CORS is answered, slow work is cut off.
+    // Outermost first: the request is traced, CORS is answered, slow work is cut off.
     Ok(router
         .layer(TimeoutLayer::with_status_code(
             http::StatusCode::REQUEST_TIMEOUT,
@@ -63,12 +60,7 @@ pub fn build_app(state: AppState) -> Result<Router> {
         ))
         .layer(cors)
         // One line per request: its response, with status and latency.
-        .layer(TraceLayer::new_for_http().on_request(()).on_eos(()))
-        .layer(PropagateRequestIdLayer::x_request_id())
-        .layer(SetRequestIdLayer::new(
-            http::HeaderName::from_static(REQUEST_ID_HEADER),
-            MakeRequestUuid,
-        )))
+        .layer(TraceLayer::new_for_http().on_request(()).on_eos(())))
 }
 
 /// Swagger UI plus the document it reads, `no-store` so a new route never looks missing.

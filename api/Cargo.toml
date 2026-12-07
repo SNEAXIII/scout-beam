@@ -15,7 +15,6 @@ tower-http = { version = "0.7", features = [
     "trace",
     "cors",
     "timeout",
-    "request-id",
     "set-header",
 ] }
 sqlx = { version = "0.9", features = [
