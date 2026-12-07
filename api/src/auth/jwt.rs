@@ -46,7 +46,11 @@ pub struct JwtCodec {
 impl std::fmt::Debug for JwtCodec {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // Never let the key reach a log line.
-        formatter.debug_struct("JwtCodec").finish_non_exhaustive()
+        formatter
+            .debug_struct("JwtCodec")
+            .field("access_ttl", &self.access_ttl)
+            .field("refresh_ttl", &self.refresh_ttl)
+            .finish_non_exhaustive()
     }
 }
 
